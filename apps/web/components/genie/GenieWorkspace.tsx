@@ -225,6 +225,8 @@ export function GenieWorkspace({ profile }: { profile: ProfileOutput }) {
   const mediaRecorderRef = React.useRef<MediaRecorder | null>(null);
   const chunksRef = React.useRef<Blob[]>([]);
   const streamRef = React.useRef<MediaStream | null>(null);
+  const audioCtxRef = React.useRef<AudioContext | null>(null);
+  const vadTimerRef = React.useRef<number | null>(null);
   const voiceRepliesRef = React.useRef(false);
   const abortRef = React.useRef<AbortController | null>(null);
   const threadRef = React.useRef<HTMLDivElement | null>(null);
@@ -314,6 +316,7 @@ export function GenieWorkspace({ profile }: { profile: ProfileOutput }) {
     return () => {
       abortRef.current?.abort();
       stopSpeaking();
+      stopVad();
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
         mediaRecorderRef.current.stop();
       }
@@ -599,6 +602,60 @@ export function GenieWorkspace({ profile }: { profile: ProfileOutput }) {
     if (!next) stopSpeaking();
   }
 
+  function stopVad() {
+    if (vadTimerRef.current !== null) {
+      window.clearInterval(vadTimerRef.current);
+      vadTimerRef.current = null;
+    }
+    const ctx = audioCtxRef.current;
+    audioCtxRef.current = null;
+    if (ctx && ctx.state !== "closed") void ctx.close().catch(() => undefined);
+  }
+
+  function startVad(stream: MediaStream) {
+    const w = window as typeof window & { webkitAudioContext?: typeof AudioContext };
+    const AudioCtor = window.AudioContext ?? w.webkitAudioContext;
+    if (!AudioCtor) return;
+    let ctx: AudioContext;
+    try {
+      ctx = new AudioCtor();
+    } catch {
+      return;
+    }
+    audioCtxRef.current = ctx;
+    if (ctx.state === "suspended") void ctx.resume().catch(() => undefined);
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 2048;
+    analyser.smoothingTimeConstant = 0.4;
+    ctx.createMediaStreamSource(stream).connect(analyser);
+    const data = new Uint8Array(analyser.fftSize);
+    const startedAt = Date.now();
+    let peakRms = 0;
+    let speechStartedAt = 0;
+    let lastLoudAt = 0;
+    vadTimerRef.current = window.setInterval(() => {
+      analyser.getByteTimeDomainData(data);
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 1) {
+        const v = ((data[i] ?? 128) - 128) / 128;
+        sum += v * v;
+      }
+      const rms = Math.sqrt(sum / data.length);
+      if (rms > peakRms) peakRms = rms;
+      const speechThreshold = Math.max(0.015, peakRms * 0.25);
+      const now = Date.now();
+      if (rms > speechThreshold) {
+        if (speechStartedAt === 0) speechStartedAt = now;
+        lastLoudAt = now;
+      }
+      if (speechStartedAt > 0 && now - lastLoudAt >= 1300) {
+        stopRecording();
+        return;
+      }
+      if (now - startedAt >= 45000) stopRecording();
+    }, 100);
+  }
+
   async function startRecording() {
     setVoiceError(null);
     stopSpeaking();
@@ -622,6 +679,7 @@ export function GenieWorkspace({ profile }: { profile: ProfileOutput }) {
         if (e.data.size > 0) chunksRef.current.push(e.data);
       };
       recorder.onstop = () => {
+        stopVad();
         stream.getTracks().forEach((track) => track.stop());
         streamRef.current = null;
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || mimeType || "audio/webm" });
@@ -634,6 +692,7 @@ export function GenieWorkspace({ profile }: { profile: ProfileOutput }) {
       };
       recorder.start();
       mediaRecorderRef.current = recorder;
+      startVad(stream);
       setRecording(true);
     } catch {
       setVoiceError("Microphone access was blocked. Allow mic access in the browser or type your message.");
@@ -641,6 +700,7 @@ export function GenieWorkspace({ profile }: { profile: ProfileOutput }) {
   }
 
   function stopRecording() {
+    stopVad();
     const recorder = mediaRecorderRef.current;
     mediaRecorderRef.current = null;
     setRecording(false);
@@ -655,24 +715,34 @@ export function GenieWorkspace({ profile }: { profile: ProfileOutput }) {
   async function transcribeAndSend(blob: Blob) {
     setVoiceBusy(true);
     setVoiceError(null);
+    let transcript = "";
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 20_000);
     try {
       const audioBase64 = await blobToBase64(blob);
       const res = await api<{ transcript: string }>("/voice/transcribe", {
         method: "POST",
         body: { audioBase64, mimeType: blob.type || "audio/webm" },
+        signal: controller.signal,
       });
-      const transcript = res.transcript?.trim();
+      transcript = res.transcript?.trim() ?? "";
       if (!transcript) {
         setVoiceError("I couldn't hear any words. Please try again or type your message.");
         return;
       }
-      setInput("");
-      await sendMessage(transcript);
     } catch (err) {
-      setVoiceError(apiMessage(err));
+      setVoiceError(
+        (err as Error).name === "AbortError"
+          ? "Voice transcription timed out. Please try again or type your message."
+          : apiMessage(err),
+      );
+      return;
     } finally {
+      window.clearTimeout(timeout);
       setVoiceBusy(false);
     }
+    setInput("");
+    await sendMessage(transcript);
   }
 
   function newChat() {
@@ -985,10 +1055,12 @@ export function GenieWorkspace({ profile }: { profile: ProfileOutput }) {
             <p className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 text-[10.5px] text-muted">
               <span>
                 {recording
-                  ? "Listening… speak now, then tap the mic to stop."
+                  ? "Listening… speak now; it stops after a short pause, or tap the mic."
                   : voiceBusy
                     ? "Transcribing your voice…"
-                    : "Enter to send · Shift + Enter for a new line · Tap the mic to speak"}
+                    : streaming
+                      ? "Genie is working through your request…"
+                      : "Enter to send · Shift + Enter for a new line · Tap the mic to speak"}
               </span>
               <span>Genie checks safety before adding anything. You confirm every order.</span>
             </p>

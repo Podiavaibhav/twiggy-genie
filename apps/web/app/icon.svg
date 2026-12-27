@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Twiggy Genie">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="39%" r="82%">
+      <stop offset="0" stop-color="#352315"/>
+      <stop offset="0.55" stop-color="#1b1410"/>
+      <stop offset="1" stop-color="#100d0b"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="61%" r="48%">
+      <stop offset="0" stop-color="#e9a64a" stop-opacity="0.26"/>
+      <stop offset="1" stop-color="#e9a64a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="plate" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f7eddf"/>
+      <stop offset="1" stop-color="#c9954b"/>
+    </linearGradient>
+    <linearGradient id="dome" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff5e4"/>
+      <stop offset="1" stop-color="#d3a25e"/>
+    </linearGradient>
+    <linearGradient id="star" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe2a8"/>
+      <stop offset="1" stop-color="#e49c38"/>
+    </linearGradient>
+    <linearGradient id="spark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff0d2"/>
+      <stop offset="1" stop-color="#e9b462"/>
+    </linearGradient>
+  </defs>
+  <rect x="0.6" y="0.6" width="62.8" height="62.8" rx="14" fill="url(#bg)"/>
+  <rect x="0.6" y="0.6" width="62.8" height="62.8" rx="14" fill="url(#glow)"/>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.85" fill="none" stroke="#efe3cf" stroke-opacity="0.14" stroke-width="1.15"/>
+  <path d="M15 46 A17 22 0 0 1 49 46 Z" fill="url(#dome)"/>
+  <rect x="11.8" y="45.8" width="40.4" height="4.8" rx="2.4" fill="url(#plate)"/>
+  <path d="M32 3.2 C32.9 10.2 35.8 13.1 42.8 14 C35.8 14.9 32.9 17.8 32 24.5 C31.1 17.8 28.2 14.9 21.2 14 C28.2 13.1 31.1 10.2 32 3.2 Z" fill="url(#star)"/>
+  <circle cx="32" cy="13.2" r="2.3" fill="#fff4d6" opacity="0.45"/>
+  <path d="M47.2 13.8 L47.95 16.45 L50.6 17.2 L47.95 17.95 L47.2 20.6 L46.45 17.95 L43.8 17.2 L46.45 16.45 Z" fill="url(#spark)"/>
+</svg>
