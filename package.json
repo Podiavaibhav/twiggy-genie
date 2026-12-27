@@ -1,0 +1,45 @@
+{
+  "name": "twiggy-genie",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "turbo dev",
+    "dev:api": "pnpm --filter @twiggy/api dev",
+    "dev:web": "pnpm --filter @twiggy/web dev",
+    "build": "turbo build",
+    "typecheck": "turbo typecheck",
+    "test": "turbo test",
+    "lint": "turbo lint",
+    "db:generate": "pnpm --filter @twiggy/database db:generate",
+    "db:migrate": "pnpm --filter @twiggy/database db:migrate",
+    "seed": "tsx scripts/seed.ts",
+    "demo:users": "tsx scripts/create-demo-users.ts",
+    "images:dishes": "node scripts/fetch-dish-images.mjs",
+    "eval": "tsx scripts/run-evals.ts",
+    "create:eval-token": "tsx scripts/create-eval-token.ts",
+    "reset:demo": "tsx scripts/reset-demo.ts",
+    "start:api": "pnpm --filter @twiggy/api start",
+    "start:web": "pnpm --filter @twiggy/web start",
+    "start": "pnpm --filter @twiggy/database exec prisma migrate deploy --schema prisma/schema.prisma && pnpm --filter @twiggy/api start"
+  },
+  "devDependencies": {
+    "@twiggy/agent": "workspace:*",
+    "@twiggy/api": "workspace:*",
+    "@twiggy/commerce": "workspace:*",
+    "@twiggy/config": "workspace:*",
+    "@twiggy/contracts": "workspace:*",
+    "@twiggy/database": "workspace:*",
+    "@twiggy/domain": "workspace:*",
+    "@twiggy/evals": "workspace:*",
+    "@twiggy/seed": "workspace:*",
+    "@types/node": "^22.10.0",
+    "dotenv": "^16.4.7",
+    "tsx": "^4.23.16",
+    "turbo": "^2.11.17",
+    "typescript": "^5.9.3"
+  }
+}

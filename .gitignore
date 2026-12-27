@@ -1,0 +1,39 @@
+# Dependencies and builds
+node_modules/
+.next/
+dist/
+build/
+out/
+coverage/
+.turbo/
+*.tsbuildinfo
+next-env.d.ts
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+
+# Hosting CLI links
+.vercel/
+.railway/
+
+# Local tools and chat attachments
+.freebuff/
+.cloud-attachments/
+.vscode/
+.idea/
+.DS_Store
+
+# Local database and generated output
+.pgdata/
+artifacts/
+playwright-report/
+test-results/
+*.log
+
+# Local-only brief/notes and scratch downloads
+MVP.md
+unslop-main/
+*.zip

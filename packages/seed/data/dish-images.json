@@ -1,0 +1,339 @@
+{
+  "_meta": {
+    "description": "One stock photo per distinct dish item. Sourced from Wikipedia lead images and Wikimedia Commons search (CC-licensed). Each URL is a 960px Wikimedia thumbnail. Same base item variants (Regular/Special/Large/Combo) share the item photo; different items use different photos.",
+    "generatedAt": "2026-12-25T20:38:57.859Z",
+    "count": 47,
+    "attributionNote": "Images are CC-licensed works from Wikipedia/Wikimedia Commons contributors. See each entry's pageUrl for the file page, author and license."
+  },
+  "images": {
+    "Aloo Paratha": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Triangle_paratha_%28cropped%29.JPG/960px-Triangle_paratha_%28cropped%29.JPG",
+      "title": "Triangle paratha (cropped).JPG",
+      "source": "Wikipedia",
+      "pageUrl": "https://en.wikipedia.org/wiki/Paratha",
+      "query": "Aloo paratha"
+    },
+    "Bhel Puri": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/45/Behael_Puri_%286105489342%29.jpg/960px-Behael_Puri_%286105489342%29.jpg",
+      "title": "Behael Puri (6105489342).jpg",
+      "source": "Wikipedia",
+      "pageUrl": "https://en.wikipedia.org/wiki/Bhel_puri",
+      "query": "Bhel puri"
+    },
+    "Butter Chicken": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Butter_Chicken_%26_Butter_Naan_-_Home_-_Chandigarh_-_India_-_0006.jpg/960px-Butter_Chicken_%26_Butter_Naan_-_Home_-_Chandigarh_-_India_-_0006.jpg",
+      "title": "Butter Chicken & Butter Naan - Home - Chandigarh - India - 0006.jpg",
+      "source": "Wikipedia",
+      "pageUrl": "https://en.wikipedia.org/wiki/Butter_chicken",
+      "query": "Butter chicken"
+    },
+    "Chettinad Chicken": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/CHICKEN_CHETTINAD_-_Mini_Madras_2026-03-13.jpg/960px-CHICKEN_CHETTINAD_-_Mini_Madras_2026-03-13.jpg",
+      "title": "File:CHICKEN CHETTINAD - Mini Madras 2026-03-13.jpg",
+      "source": "Wikimedia Commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File%3ACHICKEN_CHETTINAD_-_Mini_Madras_2026-03-13.jpg",
+      "query": "chettinad chicken"
+    },
+    "Chicken Kathi Roll": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fc/Kolkata_Rolls.jpg/960px-Kolkata_Rolls.jpg",
+      "title": "Kolkata Rolls.jpg",
+      "source": "Wikipedia",
+      "pageUrl": "https://en.wikipedia.org/wiki/Kathi_roll",
+      "query": "Kathi roll"
+    },
+    "Chilli Paneer": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/ChineseDishLogo.png/960px-ChineseDishLogo.png",
+      "title": "ChineseDishLogo.png",
+      "source": "Wikipedia",
+      "pageUrl": "https://en.wikipedia.org/wiki/Indian_Chinese_cuisine",
+      "query": "Chilli paneer"
+    },
+    "Chocolate Brownie": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Chocolatebrownie.JPG/960px-Chocolatebrownie.JPG",
+      "title": "Chocolatebrownie.JPG",
+      "source": "Wikipedia",
+      "pageUrl": "https://en.wikipedia.org/wiki/Chocolate_brownie",
+      "query": "Chocolate brownie"
+    },
+    "Chole Bhature": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9e/Chole_Bhature_from_Nagpur.JPG/960px-Chole_Bhature_from_Nagpur.JPG",
+      "title": "Chole Bhature from Nagpur.JPG",
+      "source": "Wikipedia",
+      "pageUrl": "https://en.wikipedia.org/wiki/Chole_bhature",
+      "query": "Chole bhature"
+    },
+    "Crab Masala": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/Crab_Masala_Curry.jpg/960px-Crab_Masala_Curry.jpg",
+      "title": "File:Crab Masala Curry.jpg",
+      "source": "Wikimedia Commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File%3ACrab_Masala_Curry.jpg",
+      "query": "crab masala"
+    },
+    "Dabeli": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/Daabeli.JPG/960px-Daabeli.JPG",
+      "title": "Daabeli.JPG",
+      "source": "Wikipedia",
+      "pageUrl": "https://en.wikipedia.org/wiki/Dabeli",
+      "query": "Dabeli"
+    },
+    "Dal Makhani": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/Punjabi_style_Dal_Makhani.jpg/960px-Punjabi_style_Dal_Makhani.jpg",
+      "title": "Punjabi style Dal Makhani.jpg",
+      "source": "Wikipedia",
+      "pageUrl": "https://en.wikipedia.org/wiki/Dal_makhani",
+      "query": "Dal makhani"
+    },
+    "Egg Biryani": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/%22Hyderabadi_Dum_Biryani%22.jpg/960px-%22Hyderabadi_Dum_Biryani%22.jpg",
+      "title": "\"Hyderabadi Dum Biryani\".jpg",
+      "source": "Wikipedia",
+      "pageUrl": "https://en.wikipedia.org/wiki/Biryani",
+      "query": "Egg biryani"
+    },
+    "Egg Fried Rice": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/Indian-Style_Egg_Fried_Rice.jpg/960px-Indian-Style_Egg_Fried_Rice.jpg",
+      "title": "Indian-Style Egg Fried Rice.jpg",
+      "source": "Wikimedia Commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File%3AIndian-Style_Egg_Fried_Rice.jpg",
+      "query": "egg fried rice"
+    },
+    "Fish Fry": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/31/Fish_fry_%28Kerala_style%29.jpg/960px-Fish_fry_%28Kerala_style%29.jpg",
+      "title": "Fish fry (Kerala style).jpg",
+      "source": "Wikimedia Commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File%3AFish_fry_(Kerala_style).jpg",
+      "query": "fish fry"
+    },
+    "Fruit Custard": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/95/Mulberry_Malai_Fruit_Custard.jpg/960px-Mulberry_Malai_Fruit_Custard.jpg",
+      "title": "File:Mulberry Malai Fruit Custard.jpg",
+      "source": "Wikimedia Commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File%3AMulberry_Malai_Fruit_Custard.jpg",
+      "query": "fruit custard"
+    },
+    "Grilled Chicken Bowl": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/Charcoal-grilled_chicken_bowl_of_Sukiya.jpg/960px-Charcoal-grilled_chicken_bowl_of_Sukiya.jpg",
+      "title": "File:Charcoal-grilled chicken bowl of Sukiya.jpg",
+      "source": "Wikimedia Commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File%3ACharcoal-grilled_chicken_bowl_of_Sukiya.jpg",
+      "query": "grilled chicken bowl"
+    },
+    "Gulab Jamun": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/de/Gulab_Jamun-3052.jpg/960px-Gulab_Jamun-3052.jpg",
+      "title": "Gulab Jamun-3052.jpg",
+      "source": "Wikimedia Commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File%3AGulab_Jamun-3052.jpg",
+      "query": "gulab jamun"
+    },
+    "Hyderabadi Chicken Biryani": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Hyderabadi_Chicken_Biryani.jpg/960px-Hyderabadi_Chicken_Biryani.jpg",
+      "title": "Hyderabadi Chicken Biryani.jpg",
+      "source": "Wikipedia",
+      "pageUrl": "https://en.wikipedia.org/wiki/Hyderabadi_biryani",
+      "query": "Hyderabadi biryani"
+    },
+    "Idli Sambar": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Idli_Sambar.JPG/960px-Idli_Sambar.JPG",
+      "title": "Idli Sambar.JPG",
+      "source": "Wikipedia",
+      "pageUrl": "https://en.wikipedia.org/wiki/Idli",
+      "query": "Idli"
+    },
+    "Jeera Rice": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5e/Jeera-rice.JPG/960px-Jeera-rice.JPG",
+      "title": "Jeera-rice.JPG",
+      "source": "Wikipedia",
+      "pageUrl": "https://en.wikipedia.org/wiki/Jeera_bhaat",
+      "query": "Jeera rice"
+    },
+    "Kadai Paneer": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7d/Kadai_Paneer-Delhi-12.jpg/960px-Kadai_Paneer-Delhi-12.jpg",
+      "title": "Kadai Paneer-Delhi-12.jpg",
+      "source": "Wikipedia",
+      "pageUrl": "https://en.wikipedia.org/wiki/Kadai_paneer",
+      "query": "Kadai paneer"
+    },
+    "Kung Pao Chicken": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c2/Kung-pao-shanghai.jpg/960px-Kung-pao-shanghai.jpg",
+      "title": "Kung-pao-shanghai.jpg",
+      "source": "Wikipedia",
+      "pageUrl": "https://en.wikipedia.org/wiki/Kung_Pao_chicken",
+      "query": "Kung Pao chicken"
+    },
+    "Lemon Rice": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/Chitranna_and_Payasa.jpg/960px-Chitranna_and_Payasa.jpg",
+      "title": "Chitranna and Payasa.jpg",
+      "source": "Wikipedia",
+      "pageUrl": "https://en.wikipedia.org/wiki/Chitranna",
+      "query": "Lemon rice"
+    },
+    "Masala Dosa": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Masala_Dosa_2023.jpg/960px-Masala_Dosa_2023.jpg",
+      "title": "Masala Dosa 2023.jpg",
+      "source": "Wikipedia",
+      "pageUrl": "https://en.wikipedia.org/wiki/Masala_dosa",
+      "query": "Masala dosa"
+    },
+    "Medu Vada": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1b/Medu_Vada.JPG/960px-Medu_Vada.JPG",
+      "title": "Medu Vada.JPG",
+      "source": "Wikipedia",
+      "pageUrl": "https://en.wikipedia.org/wiki/Medu_vada",
+      "query": "Medu vada"
+    },
+    "Millet Khichdi": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/63/Dall_Khichdi.jpg/960px-Dall_Khichdi.jpg",
+      "title": "Dall Khichdi.jpg",
+      "source": "Wikipedia",
+      "pageUrl": "https://en.wikipedia.org/wiki/Khichdi",
+      "query": "Khichdi"
+    },
+    "Mutton Biryani": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/Kolkata_mutton_biryani.jpg/960px-Kolkata_mutton_biryani.jpg",
+      "title": "File:Kolkata mutton biryani.jpg",
+      "source": "Wikimedia Commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File%3AKolkata_mutton_biryani.jpg",
+      "query": "mutton biryani"
+    },
+    "Mysore Masala Dosa": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/Mysore_Masala_Dosa.jpg/960px-Mysore_Masala_Dosa.jpg",
+      "title": "Mysore Masala Dosa.jpg",
+      "source": "Wikimedia Commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File%3AMysore_Masala_Dosa.jpg",
+      "query": "mysore masala dosa"
+    },
+    "Paneer Biryani": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/53/Panner_Pulao.JPG/960px-Panner_Pulao.JPG",
+      "title": "Panner Pulao.JPG",
+      "source": "Wikimedia Commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File%3APanner_Pulao.JPG",
+      "query": "paneer biryani"
+    },
+    "Paneer Butter Masala": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Shahi_panner.jpg/960px-Shahi_panner.jpg",
+      "title": "Shahi panner.jpg",
+      "source": "Wikipedia",
+      "pageUrl": "https://en.wikipedia.org/wiki/Shahi_paneer",
+      "query": "Paneer butter masala"
+    },
+    "Paneer Tikka Salad": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/Bawarchi_Paneer_Tikka.jpg/960px-Bawarchi_Paneer_Tikka.jpg",
+      "title": "Bawarchi Paneer Tikka.jpg",
+      "source": "Wikimedia Commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File%3ABawarchi_Paneer_Tikka.jpg",
+      "query": "paneer tikka salad"
+    },
+    "Pani Puri": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e9/Pani_Puri1.JPG/960px-Pani_Puri1.JPG",
+      "title": "Pani Puri1.JPG",
+      "source": "Wikipedia",
+      "pageUrl": "https://en.wikipedia.org/wiki/Panipuri",
+      "query": "Panipuri"
+    },
+    "Pav Bhaji": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/Homemade_Pav_Bhaji.jpg/960px-Homemade_Pav_Bhaji.jpg",
+      "title": "Homemade Pav Bhaji.jpg",
+      "source": "Wikimedia Commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File%3AHomemade_Pav_Bhaji.jpg",
+      "query": "pav bhaji"
+    },
+    "Peanut Chikki": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6c/Peanut_Chikki.JPG/960px-Peanut_Chikki.JPG",
+      "title": "Peanut Chikki.JPG",
+      "source": "Wikipedia",
+      "pageUrl": "https://en.wikipedia.org/wiki/Chikki",
+      "query": "Chikki"
+    },
+    "Prawn Curry": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/King_prawn_curry_-_Sunoso.jpg/960px-King_prawn_curry_-_Sunoso.jpg",
+      "title": "File:King prawn curry - Sunoso.jpg",
+      "source": "Wikimedia Commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File%3AKing_prawn_curry_-_Sunoso.jpg",
+      "query": "prawn curry"
+    },
+    "Quinoa Salad": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/Healthy_quinoa_salad_with_dried_fruit.jpg/960px-Healthy_quinoa_salad_with_dried_fruit.jpg",
+      "title": "File:Healthy quinoa salad with dried fruit.jpg",
+      "source": "Wikimedia Commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File%3AHealthy_quinoa_salad_with_dried_fruit.jpg",
+      "query": "quinoa salad"
+    },
+    "Rasmalai": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/Ras_Malai_2.JPG/960px-Ras_Malai_2.JPG",
+      "title": "Ras Malai 2.JPG",
+      "source": "Wikipedia",
+      "pageUrl": "https://en.wikipedia.org/wiki/Ras_malai",
+      "query": "Ras malai"
+    },
+    "Rava Upma": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/86/A_photo_of_Upma.jpg/960px-A_photo_of_Upma.jpg",
+      "title": "A photo of Upma.jpg",
+      "source": "Wikipedia",
+      "pageUrl": "https://en.wikipedia.org/wiki/Upma",
+      "query": "Upma"
+    },
+    "Rogan Josh": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/67/Rogan_Josh_Kashmiri.jpg/960px-Rogan_Josh_Kashmiri.jpg",
+      "title": "Rogan Josh Kashmiri.jpg",
+      "source": "Wikipedia",
+      "pageUrl": "https://en.wikipedia.org/wiki/Rogan_josh",
+      "query": "Rogan josh"
+    },
+    "Schezwan Fried Rice": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Schezwan_fried_rice.jpg/960px-Schezwan_fried_rice.jpg",
+      "title": "File:Schezwan fried rice.jpg",
+      "source": "Wikimedia Commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File%3ASchezwan_fried_rice.jpg",
+      "query": "schezwan fried rice"
+    },
+    "Sprouts Chaat": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/Sprout_Chaat.jpg/960px-Sprout_Chaat.jpg",
+      "title": "File:Sprout Chaat.jpg",
+      "source": "Wikimedia Commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File%3ASprout_Chaat.jpg",
+      "query": "sprouts chaat"
+    },
+    "Vada Pav": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/Vada_Pav-Indian_street_food.JPG/960px-Vada_Pav-Indian_street_food.JPG",
+      "title": "Vada Pav-Indian street food.JPG",
+      "source": "Wikipedia",
+      "pageUrl": "https://en.wikipedia.org/wiki/Vada_pav",
+      "query": "Vada pav"
+    },
+    "Veg Dum Biryani": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/Veg_Kaju_Dum_Biryani.jpg/960px-Veg_Kaju_Dum_Biryani.jpg",
+      "title": "File:Veg Kaju Dum Biryani.jpg",
+      "source": "Wikimedia Commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File%3AVeg_Kaju_Dum_Biryani.jpg",
+      "query": "veg dum biryani"
+    },
+    "Veg Hakka Noodles": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/67/Vegetable_Hakka_Noodles.jpg/960px-Vegetable_Hakka_Noodles.jpg",
+      "title": "File:Vegetable Hakka Noodles.jpg",
+      "source": "Wikimedia Commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File%3AVegetable_Hakka_Noodles.jpg",
+      "query": "hakka noodles"
+    },
+    "Veg Manchurian": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Veg_manchurian_Balls.jpg/960px-Veg_manchurian_Balls.jpg",
+      "title": "Veg manchurian Balls.jpg",
+      "source": "Wikimedia Commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File%3AVeg_manchurian_Balls.jpg",
+      "query": "veg manchurian"
+    },
+    "Veg Thali": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/Vegetarian_Curry.jpeg/960px-Vegetarian_Curry.jpeg",
+      "title": "Vegetarian Curry.jpeg",
+      "source": "Wikipedia",
+      "pageUrl": "https://en.wikipedia.org/wiki/Thali",
+      "query": "Thali"
+    },
+    "Veg Thali (Coastal)": {
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/South_Indian_Thali_Cropped.jpg/960px-South_Indian_Thali_Cropped.jpg",
+      "title": "File:South Indian Thali Cropped.jpg",
+      "source": "Wikimedia Commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File%3ASouth_Indian_Thali_Cropped.jpg",
+      "query": "south indian thali"
+    }
+  }
+}

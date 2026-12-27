@@ -1,0 +1,18 @@
+# Local secrets and heavy folders that are not part of the web build
+.env
+.env.*
+!.env.example
+.pgdata/
+node_modules/
+.next/
+.turbo/
+.freebuff/
+.cloud-attachments/
+.vercel/
+.railway/
+unslop-main/
+artifacts/
+*.zip
+*.log
+playwright-report/
+test-results/

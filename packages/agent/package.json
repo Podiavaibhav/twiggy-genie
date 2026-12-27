@@ -1,0 +1,27 @@
+{
+  "name": "@twiggy/agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "dependencies": {
+    "@ai-sdk/google": "^2.0.117",
+    "@twiggy/commerce": "workspace:*",
+    "@twiggy/contracts": "workspace:*",
+    "@twiggy/domain": "workspace:*",
+    "ai": "^5.0.303",
+    "zod": "^3.25.76"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@twiggy/config": "workspace:*",
+    "@twiggy/database": "workspace:*",
+    "dotenv": "^16.4.7",
+    "vitest": "^3.2.7"
+  }
+}
