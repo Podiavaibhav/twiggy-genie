@@ -321,7 +321,7 @@ export function ProfileForm({ initialProfile }: { initialProfile: ProfileOutput 
             <ul className="mt-3 space-y-2">
               <li>· Search, menu, cart, preview and placement all re-check your diet and allergens on the server.</li>
               <li>· Going above your budget requires an explicit approval for that one order only.</li>
-              <li>· Orders above ₹2,000 need a separate high-value acknowledgement before placement.</li>
+              <li>· Orders above ₹2,000 show a high-value warning in the final confirmation; Genie places them on a single yes.</li>
               <li>· Every confirmation ID is single-use and tied to this profile, your cart and the total.</li>
             </ul>
           </div>

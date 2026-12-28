@@ -338,8 +338,9 @@ export function CartPreviewCard({ data }: { data: PreviewOutput }) {
               High-value order — above {inr(preview.highValueThreshold)}
             </p>
             <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted-strong">
-              This needs a separate acknowledgement. Confirm below and tick the box, or reply{" "}
-              <span className="text-cream">&ldquo;Yes, I acknowledge the high-value order&rdquo;</span> in chat.
+              In chat, a single{" "}
+              <span className="text-cream">&ldquo;yes&rdquo;</span> confirms this high-value order and places it.
+              Using the checkout button instead? Tick the high-value box there.
             </p>
           </div>
         ) : null}

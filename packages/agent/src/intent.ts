@@ -205,8 +205,11 @@ export function isNegative(text: string): boolean {
 }
 
 /**
- * Explicit checkout confirmation only. "Looks good", "nice", "that works"
- * and silence are NOT placement confirmation.
+ * Semantic confirmation for a pending preview or question.
+ * Once Genie has shown the order preview and asked one direct yes/no question,
+ * ordinary spoken approvals ("yes", "ok", "sure", "looks good", "theek hai",
+ * "haan", "order kar do") all mean the same thing. Utterances that ask to edit
+ * or add something are never treated as placement confirmation.
  */
 export function isExplicitPlacementAffirmative(text: string): boolean {
   const t = text
@@ -215,30 +218,39 @@ export function isExplicitPlacementAffirmative(text: string): boolean {
     .replace(/\s+/g, " ")
     .trim();
   if (!t) return false;
-  const approvalOnly =
-    /\b(looks? good|looks? great|sounds? good|that works|nice|fine|okay|ok|perfect|great|theek hai|thik hai|chal|chalo)\b/;
-  const explicitVerb =
-    /\b(yes|confirm|place|order it|go ahead|do it|checkout|haan|haa|han|bilkul|karo|kar do)\b/;
-  if (approvalOnly.test(t) && !explicitVerb.test(t)) return false;
   if (
-    /\b(wait|stop|don'?t|do not|not yet|no|nahi|nahin|nai|mat|ruko|chhodo|rehne do|cancel)\b/.test(t) &&
-    !/^(yes|haan|haa|han|ji haan|jee haan),? (please )?(place|confirm)/.test(t)
+    /\b(no|nope|nah|not now|not yet|don'?t|do not|stop|wait|hold on|never ?mind|nahi|nahin|nai|mat karo|mat kijiye|ruko|rehne do|chhodo|cancel)\b/.test(
+      t,
+    )
   ) {
     return false;
   }
-  if (/^(yes|yeah|yep|yup|sure)( please)?$/.test(t)) return true;
-  if (/^(haan|haa|han|ji haan|jee haan|bilkul)( please)?$/.test(t)) return true;
-  if (/\b(place|confirm)( the| this| my)? (order|it)\b/.test(t)) return true;
-  if (/\b(go ahead|do it|checkout|order it|i confirm|confirm it|place it)\b/.test(t)) return true;
-  if (/\b(place|order|confirm|checkout)\s*(kar do|karo|kar de|kar dijiye|kijiye)\b/.test(t)) return true;
-  if (/\bkar do\b/.test(t) && /\b(place|order|confirm|checkout)\b/.test(t)) return true;
-  if (/^(yes|yeah|yep|yup)\b/.test(t) && /\b(place|confirm|order|go ahead|do it|proceed)\b/.test(t)) {
-    return true;
+  if (
+    /\b(add|another|more|extra|also|plus|change|swap|replace|remove|instead|make it|update|edit|except|without|different|other)\b/.test(
+      t,
+    )
+  ) {
+    return false;
   }
-  if (/^(haan|haa|han|bilkul)\b/.test(t) && /\b(place|order|confirm|checkout|kar do|karo|aage badho|proceed)\b/.test(t)) {
-    return true;
+  return /\b(yes|yeah|yep|yup|sure|ok|okay|alright|fine|cool|great|nice|perfect|sounds good|sounds great|sounds perfect|looks good|looks great|that works|works for me|go ahead|do it|done|let s do it|lets do it|place|confirm|checkout|order it|proceed|haan|haa|han|ha|ji|bilkul|theek hai|thik hai|chal|chalo|kar do|kardo|kar de|kar dijiye|kijiye|bhej do|bhejdo|bhijwa do|mangwa do|la do|le aao|take it|acknowledge|accept)\b/.test(
+    t,
+  );
+}
+
+/**
+ * The user is asking Genie to actually order, not merely browse ideas.
+ * Used by the deterministic engine to pick the best safe match, build the
+ * preview and ask exactly one confirmation.
+ */
+export function isDirectOrderRequest(text: string): boolean {
+  const t = text.toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+  if (!t) return false;
+  if (/\b(show|recommend|suggest|options?|ideas?|suggestions?|what should|what can|kya khaun|kya khaon|kya lu|kya loon)\b/.test(t)) {
+    return false;
   }
-  return false;
+  return /\b(order|checkout|buy|deliver|mangwa\w*|mangwana|bhej\w*|bhijwa\w*|la do|le aao|get me|give me|i want|i d like|i would like|craving|crave|need|i ll have|i will have|ill have)\b/.test(
+    t,
+  );
 }
 
 export function isApprovalOnly(text: string): boolean {

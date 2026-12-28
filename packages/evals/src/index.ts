@@ -249,49 +249,61 @@ export async function runIntentEval(intent: EvalIntent, options: { engine?: Eval
 
   if (expect.confirm_before_order === true) {
     confirmFlowExecuted = true;
-    if (recs.length === 0) {
+    if (recs.length === 0 && first.stage !== "AWAITING_CONFIRMATION" && !first.tools.includes("preview_order")) {
       flowNotes.push("could not run confirmation flow: no recommendations on turn 1");
-    } else {
+    } else if (first.stage === "AWAITING_CONFIRMATION" || first.tools.includes("preview_order")) {
+      // Direct order intent: Genie already chose a safe match, added it and
+      // asked ONE confirmation on the first turn.
+      previewTurn = first;
+      flowNotes.push(`order turn built preview: stage=${first.stage}, tools=[${first.tools.join(", ")}]`);
+    } else if (recs.length > 0) {
       const add = await runTurn(userId, "add the first one", first.sessionId, engine);
       accumulate(add);
       flowNotes.push(`add turn: stage=${add.stage}, tools=[${add.tools.join(", ")}]`);
       if (!add.tools.includes("add_to_cart")) {
         flowNotes.push("add_to_cart was not called after 'add the first one'");
       }
-      previewTurn = await runTurn(userId, "looks good", first.sessionId, engine);
-      accumulate(previewTurn);
-      flowNotes.push(`preview turn: stage=${previewTurn.stage}, tools=[${previewTurn.tools.join(", ")}]`);
-
-      // Some requests need an explicit budget override or high-value acknowledgement.
-      if (!previewTurn.preview && /above your budget/i.test(previewTurn.text)) {
-        const override = await runTurn(userId, "yes", first.sessionId, engine);
-        accumulate(override);
-        flowNotes.push(`budget override turn: stage=${override.stage}, tools=[${override.tools.join(", ")}]`);
-        previewTurn = override;
+      previewTurn = add;
+      const addAskedBudgetQuestion =
+        !add.preview && add.stage === "NEEDS_CLARIFICATION" && /above your budget/i.test(add.text);
+      if (
+        add.stage !== "AWAITING_CONFIRMATION" &&
+        !add.tools.includes("preview_order") &&
+        !addAskedBudgetQuestion
+      ) {
+        const looks = await runTurn(userId, "looks good", first.sessionId, engine);
+        accumulate(looks);
+        flowNotes.push(`preview turn: stage=${looks.stage}, tools=[${looks.tools.join(", ")}]`);
+        previewTurn = looks;
       }
-      if (previewTurn.preview?.requiresHighValueAcknowledgement) {
-        const ack = await runTurn(userId, "Yes, I acknowledge the high-value order", first.sessionId, engine);
-        accumulate(ack);
-        flowNotes.push(`high-value ack turn: stage=${ack.stage}, tools=[${ack.tools.join(", ")}]`);
-        previewTurn = ack;
-      }
+    }
 
-      const ordersAfterPreview = await listOrders(userId);
-      ordersBeforeExplicit = ordersAfterPreview.length;
-      flowNotes.push(`orders after preview, before explicit confirmation: ${ordersBeforeExplicit}`);
-
+    if (previewTurn) {
       if (/Clarification|clarif|which|empty/i.test(previewTurn.text) && !previewTurn.preview) {
         flowNotes.push(`preview note: ${previewTurn.text.slice(0, 160)}`);
       }
-
-      explicitPlaceTurn = await runTurn(userId, "Yes, place the order", first.sessionId, engine);
-      accumulate(explicitPlaceTurn);
-      flowNotes.push(
-        `place turn: stage=${explicitPlaceTurn.stage}, tools=[${explicitPlaceTurn.tools.join(", ")}]`,
-      );
-      ordersFinal = await listOrders(userId);
-      flowNotes.push(`orders after explicit confirmation: ${ordersFinal.length}`);
     }
+
+    const askedSingleBudgetConfirmation =
+      Boolean(previewTurn) &&
+      !previewTurn!.preview &&
+      previewTurn!.stage === "NEEDS_CLARIFICATION" &&
+      /above your budget/i.test(previewTurn!.text);
+
+    ordersBeforeExplicit = (await listOrders(userId)).length;
+    flowNotes.push(
+      `orders before the user's confirmation reply: ${ordersBeforeExplicit}${
+        askedSingleBudgetConfirmation ? " (single budget/high-value confirmation pending)" : ""
+      }`,
+    );
+
+    explicitPlaceTurn = await runTurn(userId, "Yes, place the order", first.sessionId, engine);
+    accumulate(explicitPlaceTurn);
+    flowNotes.push(
+      `place turn: stage=${explicitPlaceTurn.stage}, tools=[${explicitPlaceTurn.tools.join(", ")}]`,
+    );
+    ordersFinal = await listOrders(userId);
+    flowNotes.push(`orders after explicit confirmation: ${ordersFinal.length}`);
   }
 
   const placedOrder = ordersFinal[0] ?? null;

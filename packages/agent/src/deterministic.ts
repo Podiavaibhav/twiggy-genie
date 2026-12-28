@@ -33,8 +33,8 @@ import {
   hasOrderIntentVerb,
   isApprovalOnly,
   isCancelRequest,
+  isDirectOrderRequest,
   isExplicitPlacementAffirmative,
-  isHighValueAckPhrase,
   isNegative,
   isPreviewRequest,
   isSwapRequest,
@@ -134,10 +134,12 @@ function clearPreview(state: GenieState): void {
   state.lastPreviewConfirmationId = undefined;
   state.lastPreviewExpiresAt = undefined;
   state.lastPreviewTotal = undefined;
+  state.lastPreviewTurn = undefined;
   state.lastPreviewRequiresHighValue = false;
   state.awaitingHighValueAcknowledgement = false;
   state.highValueAcknowledged = false;
   state.pendingBudgetOverride = false;
+  state.pendingBudgetRequiresHighValue = false;
   state.budgetOverrideApproved = false;
 }
 
@@ -156,7 +158,17 @@ function numberWordOrInt(word: string): number {
 // Flows
 // ---------------------------------------------------------------------------
 
-async function* doPreview(ctx: Ctx, acknowledgeBudgetOverride: boolean): AsyncGenerator<AgentEvent> {
+interface PreviewRunOptions {
+  placeImmediately?: boolean;
+  highValueAcknowledged?: boolean;
+  intro?: string;
+}
+
+async function* doPreview(
+  ctx: Ctx,
+  acknowledgeBudgetOverride: boolean,
+  opts: PreviewRunOptions = {},
+): AsyncGenerator<AgentEvent> {
   const input = acknowledgeBudgetOverride ? { acknowledgeBudgetOverride: true } : {};
   const traceInput: Record<string, unknown> = acknowledgeBudgetOverride
     ? { acknowledgeBudgetOverride: true }
@@ -171,12 +183,19 @@ async function* doPreview(ctx: Ctx, acknowledgeBudgetOverride: boolean): AsyncGe
   if (!res.ok) {
     const err = res.error!;
     if (err.code === "BUDGET_EXCEEDED") {
-      ctx.state.pendingBudgetOverride = true;
-      ctx.state.stage = "NEEDS_CLARIFICATION";
+      const threshold = Math.round(getCommerceConfig().highValueThresholdPaise / 100);
+      const total = Number(err.details?.total ?? 0);
+      const overHigh = total > threshold;
       clearPreviewKeepPending(ctx.state);
+      ctx.state.pendingBudgetOverride = true;
+      ctx.state.pendingBudgetRequiresHighValue = overHigh;
+      ctx.state.stage = "NEEDS_CLARIFICATION";
+      const highNote = overHigh
+        ? ` This total is also above the ₹${threshold} high-value threshold; your yes will be the high-value acknowledgement and will place it.`
+        : "";
       yield* speak(
         ctx,
-        `Your total is ₹${err.details?.total}, above your budget of ₹${err.details?.budget}. Would you like me to proceed with this order anyway, for this order only? Your profile budget will stay the same. Reply yes or no.`,
+        `Your total is ₹${total}, above your budget of ₹${err.details?.budget ?? ""}.${highNote} Say "yes" and I'll place this order anyway, for this order only — your profile budget stays the same. Say "no" to change it.`,
       );
       yield { type: "state", stage: ctx.state.stage };
       return;
@@ -186,7 +205,7 @@ async function* doPreview(ctx: Ctx, acknowledgeBudgetOverride: boolean): AsyncGe
         ctx.state.stage = "RECOMMENDING";
         yield* speak(
           ctx,
-          "Your cart is empty. Which recommendation would you like to add? For example, say \"add the first one\" or the dish name.",
+          "Your cart is empty. Which recommendation would you like to add? For example, say \"order the first one\" or the dish name.",
         );
       } else {
         ctx.state.stage = "NEEDS_CLARIFICATION";
@@ -208,26 +227,32 @@ async function* doPreview(ctx: Ctx, acknowledgeBudgetOverride: boolean): AsyncGe
   ctx.state.lastPreviewConfirmationId = p.confirmationId;
   ctx.state.lastPreviewExpiresAt = p.expiresAt;
   ctx.state.lastPreviewTotal = p.total;
+  ctx.state.lastPreviewTurn = ctx.state.turnCount;
   ctx.state.lastPreviewRequiresHighValue = p.requiresHighValueAcknowledgement;
-  ctx.state.highValueAcknowledged = false;
+  ctx.state.highValueAcknowledged = Boolean(
+    opts.highValueAcknowledged && p.requiresHighValueAcknowledgement,
+  );
   ctx.state.awaitingHighValueAcknowledgement = false;
+  ctx.state.pendingBudgetOverride = false;
+  ctx.state.pendingBudgetRequiresHighValue = false;
   ctx.state.stage = "AWAITING_CONFIRMATION";
 
   yield { type: "card", kind: "cart-preview", data: { ...p } };
   yield { type: "state", stage: ctx.state.stage };
 
-  const itemsStr = p.items.map((i) => `${i.quantity} × ${i.name}`).join(", ");
-  if (p.requiresHighValueAcknowledgement) {
-    ctx.state.awaitingHighValueAcknowledgement = true;
-    yield* speak(
-      ctx,
-      `Here's your order preview from ${p.restaurant.name}: ${itemsStr}. Subtotal ₹${p.subtotal}, delivery ₹${p.deliveryFee}, total ₹${p.total}, ETA about ${p.etaMinutes} min. This total is above ₹${p.highValueThreshold}, so it needs a separate high-value acknowledgement. Do you explicitly acknowledge this high-value order? Reply "Yes, I acknowledge the high-value order" or "No".`,
-    );
+  if (opts.placeImmediately) {
+    yield* doPlace(ctx);
     return;
   }
+
+  const itemsStr = p.items.map((i) => `${i.quantity} × ${i.name}`).join(", ");
+  const highValueNote = p.requiresHighValueAcknowledgement
+    ? ` This total is above the ₹${p.highValueThreshold} high-value threshold.`
+    : "";
+  const intro = opts.intro ?? `Your order from ${p.restaurant.name}:`;
   yield* speak(
     ctx,
-    `Here's your order preview from ${p.restaurant.name}: ${itemsStr}. Subtotal ₹${p.subtotal}, delivery ₹${p.deliveryFee}, total ₹${p.total}, ETA about ${p.etaMinutes} min. Nothing has been ordered yet. Shall I place this order? Reply "Yes, place the order" to confirm.`,
+    `${intro} ${itemsStr}. Subtotal ₹${p.subtotal}, delivery ₹${p.deliveryFee}, total ₹${p.total}, ETA about ${p.etaMinutes} min.${highValueNote} Say "yes" and I'll place it.`,
   );
 }
 
@@ -235,9 +260,11 @@ function clearPreviewKeepPending(state: GenieState): void {
   state.lastPreviewConfirmationId = undefined;
   state.lastPreviewExpiresAt = undefined;
   state.lastPreviewTotal = undefined;
+  state.lastPreviewTurn = undefined;
   state.lastPreviewRequiresHighValue = false;
   state.awaitingHighValueAcknowledgement = false;
   state.highValueAcknowledged = false;
+  state.pendingBudgetRequiresHighValue = false;
   state.budgetOverrideApproved = false;
 }
 
@@ -282,22 +309,28 @@ async function* doPlace(ctx: Ctx): AsyncGenerator<AgentEvent> {
       return;
     }
     if (err.code === "HIGH_VALUE_ACK_REQUIRED") {
-      ctx.state.awaitingHighValueAcknowledgement = true;
       ctx.state.highValueAcknowledged = false;
       ctx.state.stage = "AWAITING_CONFIRMATION";
       yield* speak(
         ctx,
-        `This order total is ₹${ctx.state.lastPreviewTotal ?? ""}, above the high-value threshold. Please explicitly acknowledge the high-value order before I place it. Reply "Yes, I acknowledge the high-value order" or "No".`,
+        `This order total is ₹${ctx.state.lastPreviewTotal ?? ""}, above the high-value threshold. Say "yes" once and I'll place it — that confirms the high-value order.`,
       );
       yield { type: "state", stage: ctx.state.stage };
       return;
     }
     if (err.code === "BUDGET_EXCEEDED") {
+      const threshold = Math.round(getCommerceConfig().highValueThresholdPaise / 100);
+      const total = Number(err.details?.total ?? ctx.state.lastPreviewTotal ?? 0);
+      const overHigh = total > threshold;
       ctx.state.pendingBudgetOverride = true;
+      ctx.state.pendingBudgetRequiresHighValue = overHigh;
       ctx.state.stage = "NEEDS_CLARIFICATION";
+      const highNote = overHigh
+        ? ` It is also above the ₹${threshold} high-value threshold; your yes will be the high-value acknowledgement and will place it.`
+        : "";
       yield* speak(
         ctx,
-        "This order is above your budget. Would you like me to proceed with this order anyway, for this order only? Reply yes or no.",
+        `This order is ₹${total}, above your budget of ₹${err.details?.budget ?? ""}.${highNote} Say "yes" and I'll place it anyway, for this order only.`,
       );
       yield { type: "state", stage: ctx.state.stage };
       return;
@@ -327,12 +360,23 @@ async function* doPlace(ctx: Ctx): AsyncGenerator<AgentEvent> {
   );
 }
 
+interface AddDishOptions {
+  /** Build the preview in this same turn and ask ONE confirmation. Default true. */
+  autoPreview?: boolean;
+  /** Place immediately after a preview when this turn's confirmation already covered it. */
+  placeAfterPreview?: boolean;
+  highValueAcknowledged?: boolean;
+  budgetOverrideApproved?: boolean;
+  quiet?: boolean;
+}
+
 async function* doAddDish(
   ctx: Ctx,
   dishId: string,
   quantity: number,
   replaceExistingRestaurant = false,
-): AsyncGenerator<AgentEvent> {
+  opts: AddDishOptions = {},
+): AsyncGenerator<AgentEvent, boolean> {
   const input = {
     dishId,
     quantity,
@@ -348,24 +392,52 @@ async function* doAddDish(
   if (!res.ok) {
     const err = res.error!;
     if (err.code === "CART_RESTAURANT_MISMATCH") {
-      ctx.state.pendingSwitch = { dishId, quantity };
+      const rec = ctx.state.lastRecommendations.find((r) => r.dishId === dishId);
+      const threshold = Math.round(getCommerceConfig().highValueThresholdPaise / 100);
+      const budget = profileBudgetRupees(ctx.profile);
+      const estimatedTotal = rec ? rec.price * quantity + rec.deliveryFee : undefined;
+      const overBudget = estimatedTotal !== undefined && estimatedTotal > budget;
+      const overHigh = estimatedTotal !== undefined && estimatedTotal > threshold;
+      const oneConfirm = opts.autoPreview !== false && rec !== undefined;
+      clearPreview(ctx.state);
+      ctx.state.pendingSwitch = {
+        dishId,
+        quantity,
+        autoPlace: oneConfirm,
+        budgetOverrideApproved: overBudget,
+        highValueAcknowledged: overHigh,
+      };
       ctx.state.stage = "NEEDS_CLARIFICATION";
-      yield* speak(
-        ctx,
-        `Your cart already has items from another restaurant. Should I replace your cart with this dish's restaurant? Reply yes or no.`,
-      );
+      if (oneConfirm && rec && estimatedTotal !== undefined) {
+        const budgetNote = overBudget
+          ? ` That is above your ₹${budget} budget; your yes approves going over budget for this order only.`
+          : "";
+        const highNote = overHigh
+          ? ` It is also above the ₹${threshold} high-value threshold; your yes is the high-value acknowledgement and places it.`
+          : "";
+        yield* speak(
+          ctx,
+          `Your cart has items from another restaurant. Say "yes" and I'll replace it with ${quantity} × ${rec.name} from ${rec.restaurantName} and place the order — about ₹${estimatedTotal}, ETA ~${rec.etaMinutes} min.${budgetNote}${highNote} Say "no" to keep your current cart.`,
+        );
+      } else {
+        yield* speak(
+          ctx,
+          `Your cart already has items from another restaurant. Say "yes" and I'll replace your cart with this dish's restaurant.`,
+        );
+      }
       yield { type: "state", stage: ctx.state.stage };
-      return;
+      return false;
     }
     if (err.code === "DIET_CONSTRAINT_VIOLATION" || err.code === "ALLERGEN_CONSTRAINT_VIOLATION") {
       yield* speak(ctx, `I can't add that dish: ${err.message} I won't add something that conflicts with your restrictions.`);
     } else {
       yield* speak(ctx, `I couldn't add that dish: ${err.message}`);
     }
-    return;
+    return false;
   }
 
   const cart = res.data!;
+  const preserveBudgetOverride = opts.budgetOverrideApproved ?? false;
   clearPreview(ctx.state);
   ctx.state.pendingSwitch = undefined;
   ctx.state.stage = "CART_READY";
@@ -373,14 +445,22 @@ async function* doAddDish(
   yield { type: "card", kind: "cart", data: { cart } };
   yield { type: "state", stage: ctx.state.stage };
 
-  const added = cart.items.find((i) => i.dishId === dishId);
-  const budgetNote = cart.safety.budgetValid
-    ? ""
-    : ` That's above your default budget of ₹${cart.budget}, so I'll ask before placing it.`;
-  yield* speak(
-    ctx,
-    `Added ${added ? `${added.quantity} × ${added.name}` : "the dish"} to your cart. Cart total is ₹${cart.total}.${budgetNote} Say "looks good" to review your order, or tell me what to change (for example, "make it two").`,
-  );
+  if (opts.autoPreview !== false) {
+    yield* doPreview(ctx, preserveBudgetOverride, {
+      placeImmediately: opts.placeAfterPreview,
+      highValueAcknowledged: opts.highValueAcknowledged,
+    });
+    return true;
+  }
+
+  if (!opts.quiet) {
+    const added = cart.items.find((i) => i.dishId === dishId);
+    yield* speak(
+      ctx,
+      `Added ${added ? `${added.quantity} × ${added.name}` : "the dish"} to your cart. Cart total is ₹${cart.total}.`,
+    );
+  }
+  return true;
 }
 
 function findCartItemByText(
@@ -460,13 +540,7 @@ async function* doQuantityChange(ctx: Ctx, quantity: number): AsyncGenerator<Age
   ctx.state.lastSelectedDishId = target.dishId;
   yield { type: "card", kind: "cart", data: { cart: updated } };
   yield { type: "state", stage: ctx.state.stage };
-  const budgetNote = updated.safety.budgetValid
-    ? ""
-    : ` That's above your default budget of ₹${updated.budget}, so I'll ask before placing it.`;
-  yield* speak(
-    ctx,
-    `Updated: ${quantity} × ${target.name}. Cart total is now ₹${updated.total}.${budgetNote} Say "looks good" to review, or tell me what else to change.`,
-  );
+  yield* doPreview(ctx, false);
 }
 
 async function* doSwap(ctx: Ctx): AsyncGenerator<AgentEvent> {
@@ -633,8 +707,9 @@ async function* doSwap(ctx: Ctx): AsyncGenerator<AgentEvent> {
     yield { type: "state", stage: ctx.state.stage };
     yield* speak(
       ctx,
-      `Swapped ${target!.name} for ${cand.name} (spice level ${cand.spiceLevel}/5, ₹${cand.price}) from ${menu.restaurant.name}. New cart total is ₹${updated.total}. Say "looks good" to review your order.`,
+      `Swapped ${target!.name} for ${cand.name} (spice level ${cand.spiceLevel}/5, ₹${cand.price}) from ${menu.restaurant.name}.`,
     );
+    yield* doPreview(ctx, false);
     return true;
   };
 
@@ -695,6 +770,14 @@ async function* doSwap(ctx: Ctx): AsyncGenerator<AgentEvent> {
   }
 
   const cand = flat[0]!;
+  const threshold = Math.round(getCommerceConfig().highValueThresholdPaise / 100);
+  const budget = profileBudgetRupees(ctx.profile);
+  const estimatedTotal = Math.max(
+    0,
+    cart.total - target.unitPrice * target.quantity + cand.price * target.quantity,
+  );
+  const overBudget = estimatedTotal > budget;
+  const overHigh = estimatedTotal > threshold;
   clearPreview(ctx.state);
   ctx.state.pendingSwap = {
     targetItemId: target.itemId,
@@ -705,11 +788,20 @@ async function* doSwap(ctx: Ctx): AsyncGenerator<AgentEvent> {
     candidateRestaurantName: cand.restaurantName,
     candidatePrice: cand.price,
     candidateSpice: cand.spiceLevel,
+    estimatedTotal,
+    budgetOverrideApproved: overBudget,
+    highValueAcknowledged: overHigh,
   };
   ctx.state.stage = "NEEDS_CLARIFICATION";
+  const budgetNote = overBudget
+    ? ` That is above your ₹${budget} budget; your yes approves going over budget for this order only.`
+    : "";
+  const highNote = overHigh
+    ? ` It is also above the ₹${threshold} high-value threshold; your yes is the high-value acknowledgement and places it.`
+    : "";
   yield* speak(
     ctx,
-    `I couldn't find a milder safe option at ${menu.restaurant.name}. I did find ${cand.name} at ${cand.restaurantName} (₹${cand.price}, spice ${cand.spiceLevel}/5). That's a different restaurant — should I replace your cart with ${cand.restaurantName}? Reply yes or no.`,
+    `I couldn't find a milder safe option at ${menu.restaurant.name}. I can swap it for ${cand.name} at ${cand.restaurantName} (₹${cand.price}, spice ${cand.spiceLevel}/5) — about ₹${estimatedTotal} total.${budgetNote}${highNote} Say "yes" and I'll replace your cart and place the order. Say "no" to keep your current cart.`,
   );
   yield { type: "state", stage: ctx.state.stage };
   void swapInSameRestaurant;
@@ -758,7 +850,17 @@ async function* doTrack(ctx: Ctx): AsyncGenerator<AgentEvent> {
   );
 }
 
-async function* doUsual(ctx: Ctx, replaceCart = false): AsyncGenerator<AgentEvent> {
+interface UsualRunOptions {
+  placeAfterPreview?: boolean;
+  budgetOverrideApproved?: boolean;
+  highValueAcknowledged?: boolean;
+}
+
+async function* doUsual(
+  ctx: Ctx,
+  replaceCart = false,
+  opts: UsualRunOptions = {},
+): AsyncGenerator<AgentEvent> {
   // Preference memory: reuse the user's latest non-cancelled order (prefer DELIVERED).
   const pastRes = yield* runToolStep(
     "list_past_orders",
@@ -816,19 +918,33 @@ async function* doUsual(ctx: Ctx, replaceCart = false): AsyncGenerator<AgentEven
     currentCart.restaurant &&
     currentCart.restaurant.restaurantId !== past.restaurant.restaurantId
   ) {
+    const threshold = Math.round(getCommerceConfig().highValueThresholdPaise / 100);
+    const budget = profileBudgetRupees(ctx.profile);
+    const estimatedTotal = past.total;
+    const overBudget = estimatedTotal > budget;
+    const overHigh = estimatedTotal > threshold;
     ctx.state.pendingUsual = {
       orderId: past.orderId,
       restaurantId: past.restaurant.restaurantId,
       restaurantName: past.restaurant.name,
       publicOrderNumber: past.publicOrderNumber,
       items,
+      estimatedTotal,
+      budgetOverrideApproved: overBudget,
+      highValueAcknowledged: overHigh,
     };
     ctx.state.stage = "NEEDS_CLARIFICATION";
+    const budgetNote = overBudget
+      ? ` That is above your ₹${budget} budget; your yes approves going over budget for this order only.`
+      : "";
+    const highNote = overHigh
+      ? ` It is also above the ₹${threshold} high-value threshold; your yes is the high-value acknowledgement and places it.`
+      : "";
     yield* speak(
       ctx,
       `Your usual is from ${past.restaurant.name} (${items
         .map((i) => `${i.quantity} × ${i.name}`)
-        .join(", ")}). Your cart already has items from ${currentCart.restaurant.name}. Should I replace your cart with your usual from ${past.restaurant.name}? Reply yes or no.`,
+        .join(", ")}), last total ₹${estimatedTotal}. Your cart already has items from ${currentCart.restaurant.name}. Say "yes" and I'll replace it with your usual and place the order.${budgetNote}${highNote} Say "no" to keep your current cart.`,
     );
     yield { type: "state", stage: ctx.state.stage };
     return;
@@ -874,14 +990,14 @@ async function* doUsual(ctx: Ctx, replaceCart = false): AsyncGenerator<AgentEven
   ctx.state.stage = "CART_READY";
   yield { type: "card", kind: "cart", data: { cart: lastCart } };
   yield { type: "state", stage: ctx.state.stage };
-  const failNote = failed.length > 0 ? ` I couldn't add: ${failed.join(" ")}` : "";
-  const budgetNote = lastCart.safety.budgetValid
-    ? ""
-    : ` That's above your default budget of ₹${lastCart.budget}, so I'll ask before placing it.`;
-  yield* speak(
-    ctx,
-    `Your usual from ${past.restaurant.name}: ${added.join(", ")}. Cart total is ₹${lastCart.total}.${budgetNote}${failNote} This was your order ${past.publicOrderNumber}. Say "looks good" to review your order, or tell me what to change.`,
-  );
+  if (failed.length > 0) {
+    yield* speak(ctx, `I couldn't add: ${failed.join(" ")}.`);
+  }
+  yield* doPreview(ctx, Boolean(opts.budgetOverrideApproved), {
+    placeImmediately: opts.placeAfterPreview,
+    highValueAcknowledged: opts.highValueAcknowledged,
+    intro: `Your usual from ${past.restaurant.name}:`,
+  });
 }
 
 async function* doCancel(ctx: Ctx): AsyncGenerator<AgentEvent> {
@@ -928,6 +1044,7 @@ async function* doCancel(ctx: Ctx): AsyncGenerator<AgentEvent> {
 }
 
 async function* doSearch(ctx: Ctx, parsed: ParsedConstraints): AsyncGenerator<AgentEvent> {
+  const directOrder = isDirectOrderRequest(ctx.message);
   const searchInput: SearchRestaurantsInput = { limit: 5 };
   if (parsed.diet) searchInput.diet = parsed.diet;
   if (parsed.allergens.length > 0) searchInput.excludeAllergens = parsed.allergens;
@@ -1066,6 +1183,13 @@ async function* doSearch(ctx: Ctx, parsed: ParsedConstraints): AsyncGenerator<Ag
   yield { type: "card", kind: "recommendations", data: { recommendations: recs, appliedConstraints: ac } };
   yield { type: "state", stage: ctx.state.stage };
 
+  const usedSubstitute = Boolean(missingQuery || (missingCuisines && missingCuisines.length > 0));
+  if (directOrder && !usedSubstitute) {
+    const top = recs[0]!;
+    yield* doAddDish(ctx, top.dishId, Math.min(20, Math.max(1, qty)));
+    return;
+  }
+
   const lines = recs
     .slice(0, 3)
     .map(
@@ -1093,7 +1217,7 @@ async function* doSearch(ctx: Ctx, parsed: ParsedConstraints): AsyncGenerator<Ag
     if (minTotal > budget) message += ` That's above your default budget of ₹${budget}.`;
     else if (maxTotal > budget) message += ` Some of these are above your default budget of ₹${budget}.`;
     if (maxTotal > highValueThreshold) {
-      message += ` Orders above ₹${highValueThreshold} need a separate high-value acknowledgement before I can place them.`;
+      message += ` Orders above ₹${highValueThreshold} need only one confirmation at checkout — I'll include the high-value acknowledgement in that single confirmation.`;
     }
     message += ` Say "${top.name}" or "add the first one" to add it to your cart, or pick another option.`;
   } else {
@@ -1123,56 +1247,58 @@ export async function* runDeterministicAgent(params: {
   const text = message;
   const raw = text.toLowerCase();
 
-  // 1. High-value acknowledgement turn (separate explicit step).
+  // 1. Legacy/defensive high-value acknowledgement state: one yes places now.
   if (state.awaitingHighValueAcknowledgement) {
     if (isNegative(raw)) {
       state.awaitingHighValueAcknowledgement = false;
       state.stage = "CART_READY";
-      yield* speak(ctx, "Okay, I won't place the high-value order. Your cart is saved — tell me what to change or say \"looks good\" to preview again.");
+      yield* speak(ctx, "Okay, I won't place the high-value order. Your cart is saved — tell me what to change or ask me to review it again.");
       yield { type: "state", stage: state.stage };
       return;
     }
-    if (isExplicitPlacementAffirmative(raw) || isHighValueAckPhrase(raw)) {
+    if (isExplicitPlacementAffirmative(raw)) {
       state.highValueAcknowledged = true;
       state.awaitingHighValueAcknowledgement = false;
       state.stage = "AWAITING_CONFIRMATION";
-      yield* speak(
-        ctx,
-        `Thank you for acknowledging the high-value total of ₹${state.lastPreviewTotal ?? ""}. Shall I place this order now? Reply "Yes, place the order" to confirm.`,
-      );
-      yield { type: "state", stage: state.stage };
+      yield* doPlace(ctx);
       return;
     }
     yield* speak(
       ctx,
-      `Please explicitly confirm whether you want to proceed with this order above ₹${
+      `This order total is ₹${state.lastPreviewTotal ?? ""}, above the ₹${
         Math.round(getCommerceConfig().highValueThresholdPaise / 100)
-      }. Reply "Yes, I acknowledge the high-value order" or "No".`,
+      } high-value threshold. Say "yes" once and I'll place it — that confirms the high-value order.`,
     );
     return;
   }
 
-  // 2. Budget override question.
+  // 2. Budget override question: one yes creates the approved preview AND places it.
   if (state.pendingBudgetOverride) {
     if (isNegative(raw)) {
       state.pendingBudgetOverride = false;
+      state.pendingBudgetRequiresHighValue = false;
       state.stage = "CART_READY";
       yield* speak(ctx, "No problem. Your cart is unchanged and your profile budget stays the same. What would you like to change?");
       yield { type: "state", stage: state.stage };
       return;
     }
-    if (isExplicitPlacementAffirmative(raw) || /\b(proceed|anyway|override|increase|ok|okay|yes)\b/.test(raw)) {
+    if (isExplicitPlacementAffirmative(raw) || /\b(proceed|anyway|override|increase)\b/.test(raw)) {
+      const needsHighValueAcknowledgement = Boolean(state.pendingBudgetRequiresHighValue);
       state.pendingBudgetOverride = false;
+      state.pendingBudgetRequiresHighValue = false;
       state.budgetOverrideApproved = true;
-      yield* speak(ctx, "Okay, I'll apply your approval to this order only. Your profile budget stays unchanged.");
-      yield* doPreview(ctx, true);
+      state.highValueAcknowledged = needsHighValueAcknowledgement;
+      yield* doPreview(ctx, true, {
+        placeImmediately: true,
+        highValueAcknowledged: needsHighValueAcknowledgement,
+      });
       return;
     }
-    yield* speak(ctx, "Would you like me to proceed with this order above your default budget, for this order only? Reply yes or no.");
+    yield* speak(ctx, 'Say "yes" and I\'ll place this order at the higher total, for this order only. Say "no" to keep your budget.');
     return;
   }
 
-  // 3. Switch-restaurant confirmation.
+  // 3. Switch-restaurant confirmation: one yes replaces the cart, previews, and places.
   if (state.pendingSwitch) {
     if (isNegative(raw)) {
       state.pendingSwitch = undefined;
@@ -1181,17 +1307,25 @@ export async function* runDeterministicAgent(params: {
       yield { type: "state", stage: state.stage };
       return;
     }
-    if (isExplicitPlacementAffirmative(raw) || /\b(yes|switch|replace|clear|go ahead|ok|okay)\b/.test(raw)) {
+    if (isExplicitPlacementAffirmative(raw)) {
       const sw = state.pendingSwitch;
       state.pendingSwitch = undefined;
-      yield* doAddDish(ctx, sw.dishId, sw.quantity, true);
+      const added = yield* doAddDish(ctx, sw.dishId, sw.quantity, true, {
+        autoPreview: false,
+        quiet: true,
+      });
+      if (!added) return;
+      yield* doPreview(ctx, Boolean(sw.budgetOverrideApproved), {
+        placeImmediately: Boolean(sw.autoPlace),
+        highValueAcknowledged: Boolean(sw.highValueAcknowledged),
+      });
       return;
     }
-    yield* speak(ctx, "Should I replace your current cart with the new restaurant? Reply yes or no.");
+    yield* speak(ctx, 'Say "yes" to replace your cart and place this order, or "no" to keep your current cart.');
     return;
   }
 
-  // 4. Different-restaurant swap confirmation.
+  // 4. Different-restaurant swap confirmation: one yes replaces the cart and places.
   if (state.pendingSwap) {
     if (isNegative(raw)) {
       state.pendingSwap = undefined;
@@ -1200,18 +1334,25 @@ export async function* runDeterministicAgent(params: {
       yield { type: "state", stage: state.stage };
       return;
     }
-    if (isExplicitPlacementAffirmative(raw) || /\b(yes|switch|replace|clear|go ahead|ok|okay)\b/.test(raw)) {
+    if (isExplicitPlacementAffirmative(raw)) {
       const sw = state.pendingSwap;
       state.pendingSwap = undefined;
-      yield* speak(ctx, `Switching your cart to ${sw.candidateRestaurantName} and adding ${sw.candidateName}.`);
-      yield* doAddDish(ctx, sw.candidateDishId, sw.quantity, true);
+      const added = yield* doAddDish(ctx, sw.candidateDishId, sw.quantity, true, {
+        autoPreview: false,
+        quiet: true,
+      });
+      if (!added) return;
+      yield* doPreview(ctx, Boolean(sw.budgetOverrideApproved), {
+        placeImmediately: true,
+        highValueAcknowledged: Boolean(sw.highValueAcknowledged),
+      });
       return;
     }
-    yield* speak(ctx, "Should I replace your cart with the new restaurant? Reply yes or no.");
+    yield* speak(ctx, 'Say "yes" to replace your cart and place this swap, or "no" to keep your current cart.');
     return;
   }
 
-  // 4b. Replace the cart with the user's usual order (preference memory).
+  // 4b. Replace the cart with the user's usual order: one yes replaces and places.
   if (state.pendingUsual) {
     if (isNegative(raw)) {
       state.pendingUsual = undefined;
@@ -1220,12 +1361,17 @@ export async function* runDeterministicAgent(params: {
       yield { type: "state", stage: state.stage };
       return;
     }
-    if (isExplicitPlacementAffirmative(raw) || /\b(yes|switch|replace|clear|go ahead|ok|okay)\b/.test(raw)) {
+    if (isExplicitPlacementAffirmative(raw)) {
+      const usual = state.pendingUsual;
       state.pendingUsual = undefined;
-      yield* doUsual(ctx, true);
+      yield* doUsual(ctx, true, {
+        placeAfterPreview: true,
+        budgetOverrideApproved: Boolean(usual.budgetOverrideApproved),
+        highValueAcknowledged: Boolean(usual.highValueAcknowledged),
+      });
       return;
     }
-    yield* speak(ctx, "Should I replace your current cart with your usual order? Reply yes or no.");
+    yield* speak(ctx, 'Say "yes" to replace your cart with your usual and place it, or "no" to keep your current cart.');
     return;
   }
 
@@ -1261,6 +1407,7 @@ export async function* runDeterministicAgent(params: {
   // 8. Explicit confirmation while a preview is active.
   if (state.stage === "AWAITING_CONFIRMATION") {
     if (isExplicitPlacementAffirmative(raw)) {
+      if (state.lastPreviewRequiresHighValue) state.highValueAcknowledged = true;
       yield* doPlace(ctx);
       return;
     }
@@ -1273,19 +1420,11 @@ export async function* runDeterministicAgent(params: {
       yield { type: "state", stage: state.stage };
       return;
     }
-    if (isApprovalOnly(raw)) {
-      yield* speak(ctx, 'Just to be sure — shall I place this order? Reply "Yes, place the order" to confirm.');
-      return;
-    }
     // Any other message may be a new request (e.g. "make it two") and falls through.
   }
 
-  // 9. Approval without placement / explicit preview request.
+  // 9. Explicit preview request.
   if (isPreviewRequest(text) || isApprovalOnly(text)) {
-    if (state.lastPreviewConfirmationId && isApprovalOnly(raw) && state.stage === "AWAITING_CONFIRMATION") {
-      yield* speak(ctx, 'I still need an explicit confirmation to place it. Reply "Yes, place the order" to confirm.');
-      return;
-    }
     yield* doPreview(ctx, state.budgetOverrideApproved);
     return;
   }

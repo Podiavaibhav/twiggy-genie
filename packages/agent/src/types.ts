@@ -50,6 +50,9 @@ export interface GenieConstraints {
 export interface PendingSwitch {
   dishId: string;
   quantity: number;
+  autoPlace?: boolean;
+  budgetOverrideApproved?: boolean;
+  highValueAcknowledged?: boolean;
 }
 
 export interface PendingUsual {
@@ -58,6 +61,9 @@ export interface PendingUsual {
   restaurantName: string;
   publicOrderNumber: string;
   items: Array<{ dishId: string; name: string; quantity: number }>;
+  estimatedTotal?: number;
+  budgetOverrideApproved?: boolean;
+  highValueAcknowledged?: boolean;
 }
 
 export interface PendingSwap {
@@ -69,6 +75,9 @@ export interface PendingSwap {
   candidateRestaurantName: string;
   candidatePrice: number;
   candidateSpice: number;
+  estimatedTotal?: number;
+  budgetOverrideApproved?: boolean;
+  highValueAcknowledged?: boolean;
 }
 
 export interface GenieState {
@@ -81,10 +90,12 @@ export interface GenieState {
   lastPreviewConfirmationId?: string;
   lastPreviewExpiresAt?: string;
   lastPreviewTotal?: number;
+  lastPreviewTurn?: number;
   lastPreviewRequiresHighValue: boolean;
   awaitingHighValueAcknowledgement: boolean;
   highValueAcknowledged: boolean;
   pendingBudgetOverride: boolean;
+  pendingBudgetRequiresHighValue?: boolean;
   budgetOverrideApproved: boolean;
   pendingSwitch?: PendingSwitch;
   pendingSwap?: PendingSwap;

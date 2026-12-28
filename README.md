@@ -319,7 +319,7 @@ Full request/response contracts and error codes: **[docs/API.md](docs/API.md)**.
 - **Diet and allergens are hard constraints.** Profile restrictions merge with the current request using the stricter rule; allergen exclusions are additive. Filtering happens in backend services before the model ever sees candidates.
 - **Allergen safety is never inferred from descriptions.** Dishes with unknown data are handled conservatively; adversarial prompt-injection text in restaurant/dish descriptions is stripped and never treated as instructions.
 - **Budget includes fees.** Restaurant/dish prices, delivery fee and taxes are computed server-side. An order over budget returns `BUDGET_EXCEEDED` with `{ total, budget, overBy }` unless the user explicitly acknowledges a per-order override.
-- **High-value orders need a second acknowledgement.** Above ₹2,000 (`HIGH_VALUE_CONFIRMATION_THRESHOLD`), placement requires `highValueAcknowledged: true`.
+- **High-value orders above ₹2,000 require explicit acknowledgement.** Placement requires `highValueAcknowledged: true`; Genie includes the warning in its single final confirmation, and the web checkout uses a checkbox.
 - **Nothing is placed without explicit confirmation.**
 
 ```

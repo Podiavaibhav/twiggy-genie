@@ -26,6 +26,7 @@ import {
   createGroupOrder,
   getAgentConfig,
   getCartView,
+  getCommerceConfig,
   getGroupOrderByCode,
   getMenu,
   getMomentContext,
@@ -105,10 +106,12 @@ function clearPreviewFields(state: GenieState): void {
   state.lastPreviewConfirmationId = undefined;
   state.lastPreviewExpiresAt = undefined;
   state.lastPreviewTotal = undefined;
+  state.lastPreviewTurn = undefined;
   state.lastPreviewRequiresHighValue = false;
   state.awaitingHighValueAcknowledgement = false;
   state.highValueAcknowledged = false;
   state.pendingBudgetOverride = false;
+  state.pendingBudgetRequiresHighValue = false;
   state.budgetOverrideApproved = false;
 }
 
@@ -168,27 +171,42 @@ export async function* runLlmAgent(params: {
   const push = (e: AgentEvent) => queue.push(e);
 
   const explicitAffirmative = isExplicitPlacementAffirmative(message);
-  let blockPlacementThisTurn = false;
+  const turnStartedWithPreview = Boolean(state.lastPreviewConfirmationId);
+  let previewCreatedThisTurn = false;
   let lastSearchCount: number | null = null;
 
-  // Separate explicit high-value acknowledgement turn.
+  // Legacy/defensive high-value state. A single affirmative now both
+  // acknowledges the high-value total and places the order.
   if (state.awaitingHighValueAcknowledgement && !isNegative(message)) {
     if (explicitAffirmative || isHighValueAckPhrase(message)) {
       state.highValueAcknowledged = true;
       state.awaitingHighValueAcknowledgement = false;
       state.stage = "AWAITING_CONFIRMATION";
-      blockPlacementThisTurn = true;
     }
   }
+
+  // When the user confirms a pending preview, a single yes also covers the
+  // high-value acknowledgement and the budget override if that warning was
+  // already shown in the preview question.
+  if (explicitAffirmative && state.stage === "AWAITING_CONFIRMATION" && state.lastPreviewRequiresHighValue) {
+    state.highValueAcknowledged = true;
+  }
+  const confirmingBudgetOverride =
+    Boolean(state.pendingBudgetOverride) && (explicitAffirmative || isExplicitBudgetOverrideConsent(message));
+  const preconfirmedHighValue = confirmingBudgetOverride && Boolean(state.pendingBudgetRequiresHighValue);
+  const placementAffirmative = explicitAffirmative || confirmingBudgetOverride;
+  const sameTurnPlacementAllowed = confirmingBudgetOverride || turnStartedWithPreview;
 
   // Budget override consent (per-order only).
   const overrideConsent =
     state.budgetOverrideApproved ||
     isExplicitBudgetOverrideConsent(message) ||
     (state.pendingBudgetOverride && explicitAffirmative);
-  if (state.pendingBudgetOverride && explicitAffirmative) {
+  if (confirmingBudgetOverride) {
     state.budgetOverrideApproved = true;
     state.pendingBudgetOverride = false;
+    state.pendingBudgetRequiresHighValue = false;
+    state.highValueAcknowledged = preconfirmedHighValue;
   }
 
   let toolCalls = 0;
@@ -335,6 +353,16 @@ export async function* runLlmAgent(params: {
         "Add a dish to the user's cart. Backend validates availability, restaurant open state, delivery range, diet and allergens. One restaurant per cart; use replaceExistingRestaurant=true only after user confirmation.",
       inputSchema: addToCartInputSchema,
       execute: async (input) => {
+        if (confirmingBudgetOverride || (placementAffirmative && turnStartedWithPreview)) {
+          return {
+            error: {
+              code: "CONFIRMATION_IN_PROGRESS",
+              message: confirmingBudgetOverride
+                ? "The cart already contains the exact items the user just confirmed above budget. Do not add them again. Call preview_order with acknowledgeBudgetOverride=true, then place_order."
+                : "The cart is already built and a preview is active. Do not add items again; call place_order with state.lastPreview.confirmationId.",
+            },
+          };
+        }
         const res = await run(
           "add_to_cart",
           input as Record<string, unknown>,
@@ -366,7 +394,7 @@ export async function* runLlmAgent(params: {
         "Validate the cart, reprice it and issue a short-lived confirmation ID. Does not place an order. Use acknowledgeBudgetOverride=true only after the user explicitly agrees to exceed their profile budget for this order.",
       inputSchema: previewOrderInputSchema,
       execute: async (input) => {
-        const wantsOverride = input.acknowledgeBudgetOverride === true;
+        const wantsOverride = input.acknowledgeBudgetOverride === true || confirmingBudgetOverride;
         if (wantsOverride && !overrideConsent) {
           return {
             error: {
@@ -383,25 +411,48 @@ export async function* runLlmAgent(params: {
           summarizePreviewLlm,
         );
         if (!res.ok) {
-          if (res.error?.code === "BUDGET_EXCEEDED") state.pendingBudgetOverride = true;
+          if (res.error?.code === "BUDGET_EXCEEDED") {
+            const threshold = Math.round(getCommerceConfig().highValueThresholdPaise / 100);
+            const total = Number(res.error.details?.total ?? 0);
+            const overHigh = total > threshold;
+            clearPreviewFields(state);
+            state.pendingBudgetOverride = true;
+            state.pendingBudgetRequiresHighValue = overHigh;
+            state.stage = "NEEDS_CLARIFICATION";
+            return {
+              error: {
+                ...res.error,
+                message: `${res.error.message} Do not call place_order. Ask ONE yes/no confirmation that states the total and budget${
+                  overHigh
+                    ? `, and says the total is above the ₹${threshold} high-value threshold so this yes also confirms the high-value order and places it`
+                    : " and that one yes places the order anyway for this order only"
+                }.`,
+              },
+            };
+          }
           return { error: res.error };
         }
         const p = res.data!;
         state.lastPreviewConfirmationId = p.confirmationId;
         state.lastPreviewExpiresAt = p.expiresAt;
         state.lastPreviewTotal = p.total;
+        state.lastPreviewTurn = state.turnCount;
         state.lastPreviewRequiresHighValue = p.requiresHighValueAcknowledgement;
-        state.highValueAcknowledged = false;
-        state.awaitingHighValueAcknowledgement = p.requiresHighValueAcknowledgement;
+        state.highValueAcknowledged = Boolean(
+          (preconfirmedHighValue || state.highValueAcknowledged) && p.requiresHighValueAcknowledgement,
+        );
+        state.awaitingHighValueAcknowledgement = false;
         state.pendingBudgetOverride = false;
+        state.pendingBudgetRequiresHighValue = false;
         state.stage = "AWAITING_CONFIRMATION";
+        previewCreatedThisTurn = true;
         push({ type: "card", kind: "cart-preview", data: { ...p } });
         push({ type: "state", stage: state.stage });
         return {
           ...p,
           note: p.requiresHighValueAcknowledgement
-            ? "Preview created, order NOT placed. The user must explicitly acknowledge the high-value total first, then explicitly confirm placement."
-            : "Preview created, order NOT placed. The user must explicitly confirm placement (e.g. 'Yes, place the order').",
+            ? "Preview created, order NOT placed. Ask exactly ONE confirmation that states items, restaurant, total, ETA, and that the total is above the high-value threshold. A single yes confirms the high-value acknowledgement and places the order. Never ask for a second confirmation."
+            : "Preview created, order NOT placed. Ask exactly ONE short confirmation with items, restaurant, total and ETA. A single yes places the order.",
         };
       },
     }),
@@ -418,21 +469,21 @@ export async function* runLlmAgent(params: {
             },
           };
         }
-        if (blockPlacementThisTurn) {
+        if (previewCreatedThisTurn && !sameTurnPlacementAllowed) {
           return {
             error: {
               code: "CONFIRMATION_REQUIRED",
               message:
-                "The user just acknowledged the high-value total. Ask them to explicitly confirm placing the order now, and call place_order on their next reply.",
+                "You just created the preview in this same turn. Ask the user one concise yes/no confirmation now, and call place_order only after their next reply.",
             },
           };
         }
-        if (!explicitAffirmative) {
+        if (!placementAffirmative) {
           return {
             error: {
               code: "CONFIRMATION_REQUIRED",
               message:
-                "The latest user message is not an explicit placement confirmation. 'Looks good' or similar is not enough; ask the user to confirm.",
+                "The latest user message is not a clear placement confirmation. Ask ONE concise yes/no question; a single yes will place the order.",
             },
           };
         }
@@ -448,7 +499,8 @@ export async function* runLlmAgent(params: {
           return {
             error: {
               code: "HIGH_VALUE_ACK_REQUIRED",
-              message: "The user must explicitly acknowledge the high-value total before placement.",
+              message:
+                "Ask ONE concise confirmation that includes the high-value total; a single yes covers both the high-value acknowledgement and placement.",
             },
           };
         }
@@ -470,6 +522,13 @@ export async function* runLlmAgent(params: {
           ) {
             clearPreviewFields(state);
             state.stage = "CART_READY";
+          } else if (res.error?.code === "BUDGET_EXCEEDED") {
+            const threshold = Math.round(getCommerceConfig().highValueThresholdPaise / 100);
+            const total = Number(res.error.details?.total ?? state.lastPreviewTotal ?? 0);
+            clearPreviewFields(state);
+            state.pendingBudgetOverride = true;
+            state.pendingBudgetRequiresHighValue = total > threshold;
+            state.stage = "NEEDS_CLARIFICATION";
           }
           return { error: res.error };
         }

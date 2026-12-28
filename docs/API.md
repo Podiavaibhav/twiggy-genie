@@ -113,7 +113,7 @@ curl -sS -N -X POST http://127.0.0.1:4000/api/agent/chat \
   -d '{"message":"order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian"}'
 ```
 
-Conversation pattern the agent understands: describe what you want → `add the first one` (or a dish name) → `looks good` (preview only) → `yes, place the order`. Budget overrides, high-value acknowledgements, restaurant switches and cancellations follow the same explicit-consent rules.
+Conversation pattern the agent understands: state an order → Genie picks a safe match, adds it, and shows one preview with a single yes/no confirmation → `yes` (or `ok`, `looks good`, `theek hai`, `haan`) places it. Discovery (`show me`, `recommend`, `kya khaun`) stays recommendation-only until you pick a dish. Budget overrides, high-value warnings, restaurant switches and cancellations follow the same explicit-consent rules inside that one confirmation.
 
 ## Voice
 

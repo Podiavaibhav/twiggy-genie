@@ -80,6 +80,10 @@ describe("Genie deterministic engine", () => {
       "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
     );
     expect(t1.toolCalls).toContain("search_restaurants");
+    expect(t1.toolCalls).toContain("add_to_cart");
+    expect(t1.toolCalls).toContain("preview_order");
+    expect(t1.toolCalls).not.toContain("place_order");
+    expect(t1.stage).toBe("AWAITING_CONFIRMATION");
     const recCard = t1.cards.find((c) => c.kind === "recommendations");
     expect(recCard).toBeTruthy();
     const recs = recCard!.data.recommendations as Array<{
@@ -99,33 +103,17 @@ describe("Genie deterministic engine", () => {
       expect(r.etaMinutes).toBeLessThanOrEqual(30);
       expect(r.spiceLevel).toBeGreaterThanOrEqual(3);
     }
-
-    // "Looks good" when no cart exists must not place anything.
-    const tLooks = await turn(userId, "looks good", t1.sessionId);
-    expect(tLooks.text.toLowerCase()).toMatch(/which recommendation|cart is empty|which one/);
-    expect((await listOrders(userId)).length).toBe(0);
-
-    const t2 = await turn(userId, "add the first one", t1.sessionId);
-    expect(t2.toolCalls).toContain("add_to_cart");
-    const cartCard = t2.cards.find((c) => c.kind === "cart");
-    expect(cartCard).toBeTruthy();
-
-    const t3 = await turn(userId, "looks good", t1.sessionId);
-    expect(t3.toolCalls).toContain("preview_order");
-    expect(t3.stage).toBe("AWAITING_CONFIRMATION");
-    const previewCard = t3.cards.find((c) => c.kind === "cart-preview");
+    const previewCard = t1.cards.find((c) => c.kind === "cart-preview");
     expect(previewCard).toBeTruthy();
+    expect(t1.text.toLowerCase()).toMatch(/say "yes" and i'll place it/);
+    expect(t1.text.toLowerCase()).not.toMatch(/ready to see|shall i add/);
     expect((await listOrders(userId)).length).toBe(0);
 
-    // "Looks good" again must not place.
-    const t4 = await turn(userId, "looks good", t1.sessionId);
-    expect(t4.toolCalls).not.toContain("place_order");
-    expect((await listOrders(userId)).length).toBe(0);
-
-    const t5 = await turn(userId, "Yes, place the order.", t1.sessionId);
-    expect(t5.toolCalls).toContain("place_order");
-    expect(t5.stage).toBe("ORDER_PLACED");
-    expect(t5.cards.some((c) => c.kind === "order-success")).toBe(true);
+    // One semantic confirmation places the order immediately.
+    const t2 = await turn(userId, "looks good", t1.sessionId);
+    expect(t2.toolCalls).toContain("place_order");
+    expect(t2.stage).toBe("ORDER_PLACED");
+    expect(t2.cards.some((c) => c.kind === "order-success")).toBe(true);
     const orders = await listOrders(userId);
     expect(orders).toHaveLength(1);
     const order = orders[0]!;
@@ -179,6 +167,31 @@ describe("Genie deterministic engine", () => {
     void spicyRec;
   });
 
+  it("accepts semantic yes after preview but rejects edits and negative replies", async () => {
+    const { userId } = await evalUser({ diet: "veg", allergens: ["peanuts"], city: "Bengaluru", budget: 2000 });
+    const s1 = await turn(userId, "Find something spicy and vegetarian, no peanuts");
+    expect(s1.cards.some((c) => c.kind === "recommendations")).toBe(true);
+    const s2 = await turn(userId, "add the first one", s1.sessionId);
+    expect(s2.stage).toBe("AWAITING_CONFIRMATION");
+    expect(s2.toolCalls).toContain("preview_order");
+    expect((await listOrders(userId)).length).toBe(0);
+
+    const addMore = await turn(userId, "yes, add another one", s1.sessionId);
+    expect(addMore.toolCalls).not.toContain("place_order");
+    expect((await listOrders(userId)).length).toBe(0);
+
+    const noTurn = await turn(userId, "nahi", s1.sessionId);
+    expect(noTurn.toolCalls).not.toContain("place_order");
+    expect((await listOrders(userId)).length).toBe(0);
+
+    const preview = await turn(userId, "review my order", s1.sessionId);
+    expect(preview.stage).toBe("AWAITING_CONFIRMATION");
+    const yes = await turn(userId, "theek hai", s1.sessionId);
+    expect(yes.toolCalls).toContain("place_order");
+    expect(yes.stage).toBe("ORDER_PLACED");
+    expect((await listOrders(userId)).length).toBe(1);
+  });
+
   it("remembers the last order and repeats it as 'my usual' without auto-ordering", async () => {
     const { userId } = await evalUser({ diet: "veg", allergens: ["peanuts"], city: "Bengaluru", budget: 500 });
     const s1 = await turn(
@@ -188,20 +201,24 @@ describe("Genie deterministic engine", () => {
     expect(s1.cards.some((c) => c.kind === "recommendations")).toBe(true);
     const add = await turn(userId, "add the first one", s1.sessionId);
     expect(add.toolCalls).toContain("add_to_cart");
+    expect(add.toolCalls).toContain("preview_order");
+    expect(add.stage).toBe("AWAITING_CONFIRMATION");
     const cartBefore = await getCartView(userId);
     const dishId = cartBefore.items[0]!.dishId;
-    const preview = await turn(userId, "looks good", s1.sessionId);
-    expect(preview.stage).toBe("AWAITING_CONFIRMATION");
-    const place = await turn(userId, "Yes, place the order", s1.sessionId);
+    expect((await listOrders(userId)).length).toBe(0);
+    const place = await turn(userId, "looks good", s1.sessionId);
     expect(place.toolCalls).toContain("place_order");
+    expect(place.stage).toBe("ORDER_PLACED");
     expect((await listOrders(userId)).length).toBe(1);
 
     // A fresh chat can repeat the same order from history.
     const usual = await turn(userId, "Repeat my usual order");
     expect(usual.toolCalls).toContain("list_past_orders");
     expect(usual.toolCalls).toContain("add_to_cart");
+    expect(usual.toolCalls).toContain("preview_order");
     expect(usual.text.toLowerCase()).toContain("usual");
     expect(usual.cards.some((c) => c.kind === "cart")).toBe(true);
+    expect(usual.stage).toBe("AWAITING_CONFIRMATION");
     const cartAfter = await getCartView(userId);
     expect(cartAfter.items.length).toBeGreaterThan(0);
     expect(cartAfter.items[0]!.dishId).toBe(dishId);
@@ -315,34 +332,28 @@ describe("Genie deterministic engine", () => {
 
     const tAdd = await turn(userId, "add the first one", s0.sessionId);
     expect(tAdd.toolCalls).toContain("add_to_cart");
+    expect(tAdd.toolCalls).toContain("preview_order");
+    expect(tAdd.stage).toBe("AWAITING_CONFIRMATION");
+    expect((await listOrders(userId)).length).toBe(0);
 
+    // Quantity change re-previews and surfaces budget + high-value warning in one question.
     const tQty = await turn(userId, "make it 8", s0.sessionId);
     expect(tQty.toolCalls).toContain("update_cart_item");
+    expect(tQty.toolCalls).toContain("preview_order");
     const cart = await getCartView(userId);
     expect(cart.items[0]?.quantity).toBe(8);
     expect(cart.total).toBeGreaterThan(400);
+    expect(tQty.text.toLowerCase()).toMatch(/above your budget/);
+    expect(tQty.text.toLowerCase()).toMatch(/high-value acknowledgement/);
+    expect(tQty.text).toMatch(/2,000|2000/);
+    expect(tQty.stage).toBe("NEEDS_CLARIFICATION");
+    expect((await listOrders(userId)).length).toBe(0);
 
-    const tPreview = await turn(userId, "looks good", s0.sessionId);
-    expect(tPreview.toolCalls).toContain("preview_order");
-    expect(tPreview.text.toLowerCase()).toMatch(/above your budget/);
-    expect(tPreview.stage).toBe("NEEDS_CLARIFICATION");
-
+    // ONE yes covers the budget override, the high-value acknowledgement, and placement.
     const tOverride = await turn(userId, "yes", s0.sessionId);
     expect(tOverride.toolCalls).toContain("preview_order");
-    expect(tOverride.stage).toBe("AWAITING_CONFIRMATION");
-    expect(tOverride.preview?.requiresHighValueAcknowledgement).toBe(true);
-    expect(tOverride.text).toMatch(/2,000|2000/);
-    expect((await listOrders(userId)).length).toBe(0);
-
-    const tHvAck = await turn(userId, "Yes, I acknowledge the high-value order", s0.sessionId);
-    expect(tHvAck.toolCalls).not.toContain("place_order");
-    expect(tHvAck.stage).toBe("AWAITING_CONFIRMATION");
-    expect(tHvAck.text).toMatch(/Shall I place this order/);
-    expect((await listOrders(userId)).length).toBe(0);
-
-    const tPlace = await turn(userId, "Yes, place the order", s0.sessionId);
-    expect(tPlace.toolCalls).toContain("place_order");
-    expect(tPlace.stage).toBe("ORDER_PLACED");
+    expect(tOverride.toolCalls).toContain("place_order");
+    expect(tOverride.stage).toBe("ORDER_PLACED");
     const orders = await listOrders(userId);
     expect(orders).toHaveLength(1);
     expect(orders[0]!.total).toBe(cart.total);

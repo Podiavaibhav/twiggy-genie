@@ -35,7 +35,7 @@ Twiggy Genie treats safety, user isolation and transactional correctness as back
 
 - The profile's default budget is a hard check including delivery fee and taxes. Search filters each dish's price + delivery fee against it.
 - Preview returns `BUDGET_EXCEEDED` (HTTP 422, `{ total, budget, overBy }`) unless `acknowledgeBudgetOverride: true` (or an explicit `perOrderBudget`) is supplied. The approved limit is stored on that confirmation only — it never changes the profile.
-- Orders above ₹2,000 (`HIGH_VALUE_CONFIRMATION_THRESHOLD`) require a second, separate acknowledgement: preview sets `requiresHighValueAcknowledgement`, and placement requires `highValueAcknowledged: true`. Missing it returns `HIGH_VALUE_ACK_REQUIRED`. In the UI the confirm button stays disabled until the checkbox is ticked; in Genie the user must reply with an explicit high-value acknowledgement on a prior turn, then confirm placement separately.
+- Orders above ₹2,000 (`HIGH_VALUE_CONFIRMATION_THRESHOLD`) require an explicit high-value acknowledgement: preview sets `requiresHighValueAcknowledgement`, and placement requires `highValueAcknowledged: true`. Missing it returns `HIGH_VALUE_ACK_REQUIRED`. In the web checkout UI the confirm button stays disabled until the checkbox is ticked. In Genie the high-value warning is included in the single final confirmation; a clear yes then sends `highValueAcknowledged: true` and places the order — no second turn. Budget overflows work the same way: the warning is disclosed, and one yes creates an override preview and places it.
 
 ## Transactional confirmations
 
@@ -45,7 +45,7 @@ The confirmation token is the only way to place an order.
 - Bound to: user, cart, cart version, cart fingerprint (restaurant, items, quantities, unit prices), profile fingerprint (diet, allergens, city, address, budget), total, approved budget limit and expiry (`ORDER_CONFIRMATION_TTL_SECONDS`, default 300 s).
 - `place_order` opens a transaction, locks the confirmation row with `SELECT … FOR UPDATE`, re-validates everything against freshly read data, requires `highValueAcknowledged` when above the threshold, then performs a conditional status update `PENDING → CONSUMED` (only one caller can win). The order, items and initial status event are created in the same transaction.
 - Any cart mutation, profile change or price change invalidates pending confirmations. Expired, invalidated, wrong-user, tampered or replayed IDs produce distinct stable errors (`CONFIRMATION_REQUIRED/INVALID/EXPIRED/ALREADY_USED`, `CART_CHANGED`, `PROFILE_CHANGED`).
-- In Genie's LLM engine, `place_order` is additionally gated in code on: stage `AWAITING_CONFIRMATION`, the current user message being an explicit placement affirmative (not "looks good"), the confirmation ID matching the latest preview, and prior-turn high-value/budget consent. "Looks good" only requests a preview.
+- In Genie's LLM engine, `place_order` is additionally gated in code on: stage `AWAITING_CONFIRMATION`, the current message being a clear affirmative (`yes`, `ok`, `looks good`, `theek hai`, `haan`, etc.) that is not a negative or an edit request, the confirmation ID matching the latest preview, and any high-value/budget warning being covered by that confirmation. Calling `preview_order` and `place_order` in the same turn is rejected for a brand-new preview; it is allowed only when the user just answered a budget-override confirmation or is confirming an existing preview.
 
 ## Ordering and lifecycle safety
 
